@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard | RailReserve</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">&#128646; RailReserve</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="trains.html">Search Trains</a></li>
+            <span id="nav-auth-links" style="display:flex; gap:0.75rem; align-items:center;"></span>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div id="dashboard-alert" class="alert"></div>
+
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+            <div>
+                <h2 id="user-greeting" style="color:var(--navy-dark);">Loading Dashboard...</h2>
+                <p id="user-contact" style="color:var(--text-muted); font-size:0.92rem;"></p>
+            </div>
+            <a href="trains.html" class="btn btn-accent">+ Book New Ticket</a>
+        </div>
+
+        <div class="grid-3">
+            <div class="stat-card">
+                <h3>Total Bookings</h3>
+                <div class="stat-value" id="stat-total">0</div>
+            </div>
+            <div class="stat-card" style="border-left-color:var(--success);">
+                <h3>Confirmed Bookings</h3>
+                <div class="stat-value" id="stat-confirmed">0</div>
+            </div>
+            <div class="stat-card" style="border-left-color:var(--danger);">
+                <h3>Cancelled Bookings</h3>
+                <div class="stat-value" id="stat-cancelled">0</div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:1.75rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+                <h2 style="color:var(--navy-dark);">Booking History</h2>
+                <form id="pnr-search-form" style="display:flex; gap:0.5rem;">
+                    <input type="text" id="pnr-input" class="form-control" placeholder="Search by PNR..." style="width:200px;">
+                    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                    <button type="button" id="pnr-reset" class="btn btn-outline btn-sm">Reset</button>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>PNR</th>
+                            <th>Train</th>
+                            <th>Route</th>
+                            <th>Journey Date</th>
+                            <th>Passengers</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookings-tbody">
+                        <tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Loading bookings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 RailReserve - Railway Ticket Reservation System.
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        async function loadDashboard(pnr = '') {
+            const query = pnr ? `?pnr=${encodeURIComponent(pnr)}` : '';
+            const { ok, status, data } = await apiRequest(`booking_history.php${query}`, { method: 'GET' });
+
+            if (status === 401) {
+                window.location.href = 'login.html?redirect=dashboard.html';
+                return;
+            }
+
+            if (!ok || !data.success) {
+                showAlert('dashboard-alert', data.message || 'Failed to load dashboard.', 'error');
+                return;
+            }
+
+            document.getElementById('user-greeting').textContent = `Welcome, ${data.user.full_name}`;
+            document.getElementById('user-contact').textContent = `${data.user.email} | Phone: ${data.user.phone}`;
+
+            document.getElementById('stat-total').textContent = data.stats.total_bookings;
+            document.getElementById('stat-confirmed').textContent = data.stats.confirmed_bookings;
+            document.getElementById('stat-cancelled').textContent = data.stats.cancelled_bookings;
+
+            const tbody = document.getElementById('bookings-tbody');
+            if (data.bookings.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No bookings found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.bookings.map(b => {
+                const isConfirmed = b.status === 'CONFIRMED';
+                const passengerList = b.passengers
+                    .map(p => `${escapeHtml(p.passenger_name)} (${escapeHtml(p.seat_number)})`)
+                    .join(', ');
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(b.pnr)}</strong></td>
+                        <td>#${escapeHtml(b.train_number)} ${escapeHtml(b.train_name)}</td>
+                        <td>${escapeHtml(b.source)} &rarr; ${escapeHtml(b.destination)}</td>
+                        <td>${escapeHtml(b.journey_date)}</td>
+                        <td style="font-size:0.84rem;">${passengerList}</td>
+                        <td>&#8377;${parseFloat(b.total_amount).toFixed(2)}</td>
+                        <td>
+                            <span class="badge ${isConfirmed ? 'badge-confirmed' : 'badge-cancelled'}">
+                                ${escapeHtml(b.status)}
+                            </span>
+                        </td>
+                        <td>
+                            ${isConfirmed
+                                ? `<button class="btn btn-danger btn-sm" onclick="cancelBooking(${b.id}, '${escapeHtml(b.pnr)}')">Cancel</button>`
+                                : `<span style="color:var(--text-muted); font-size:0.85rem;">Cancelled</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function cancelBooking(bookingId, pnr) {
+            if (!confirm(`Are you sure you want to cancel booking ${pnr}?`)) return;
+            hideAlert('dashboard-alert');
+
+            const { ok, data } = await apiRequest('cancel_booking.php', {
+                method: 'POST',
+                body: JSON.stringify({ booking_id: bookingId })
+            });
+
+            if (ok && data.success) {
+                showAlert('dashboard-alert', data.message, 'success');
+                loadDashboard(document.getElementById('pnr-input').value.trim());
+            } else {
+                showAlert('dashboard-alert', data.message || 'Cancellation failed.', 'error');
+            }
+        }
+
+        document.getElementById('pnr-search-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            loadDashboard(document.getElementById('pnr-input').value.trim());
+        });
+
+        document.getElementById('pnr-reset').addEventListener('click', () => {
+            document.getElementById('pnr-input').value = '';
+            loadDashboard('');
+        });
+
+        loadDashboard();
+    </script>
+</body>
+</html>

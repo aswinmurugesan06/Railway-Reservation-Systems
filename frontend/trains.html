@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Trains | RailReserve</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">&#128646; RailReserve</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="trains.html" class="active">Search Trains</a></li>
+            <span id="nav-auth-links" style="display:flex; gap:0.75rem; align-items:center;"></span>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div class="card">
+            <h2 style="color:var(--navy-dark); margin-bottom:1rem;">Find Available Trains</h2>
+            <form id="train-search-form" class="form-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="source">From Station</label>
+                    <input type="text" id="source" class="form-control" placeholder="e.g. Mumbai">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="destination">To Station</label>
+                    <input type="text" id="destination" class="form-control" placeholder="e.g. New Delhi">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="journey_date">Journey Date</label>
+                    <input type="date" id="journey_date" class="form-control" required>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary btn-block">Search</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="trains-alert" class="alert" style="margin-top:1rem;"></div>
+        <div id="train-results" class="train-list"></div>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 RailReserve - Railway Ticket Reservation System.
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const sourceInput = document.getElementById('source');
+        const destInput = document.getElementById('destination');
+        const dateInput = document.getElementById('journey_date');
+
+        dateInput.min = getTodayDate();
+        sourceInput.value = params.get('source') || '';
+        destInput.value = params.get('destination') || '';
+        dateInput.value = params.get('journey_date') || getTodayDate();
+
+        async function loadTrains() {
+            hideAlert('trains-alert');
+            const resultsEl = document.getElementById('train-results');
+            resultsEl.innerHTML = '<p style="color:var(--text-muted);">Searching trains...</p>';
+
+            const query = new URLSearchParams({
+                source: sourceInput.value.trim(),
+                destination: destInput.value.trim(),
+                journey_date: dateInput.value
+            }).toString();
+
+            const { ok, data } = await apiRequest(`search_trains.php?${query}`, { method: 'GET' });
+            if (!ok || !data.success) {
+                resultsEl.innerHTML = '';
+                showAlert('trains-alert', data.message || 'Failed to load trains.', 'error');
+                return;
+            }
+
+            if (data.trains.length === 0) {
+                resultsEl.innerHTML = '<div class="card"><p>No trains found matching your route. Try leaving fields blank to view all trains.</p></div>';
+                return;
+            }
+
+            resultsEl.innerHTML = data.trains.map(t => {
+                const lowSeats = parseInt(t.available_seats, 10) < 10;
+                const jDate = encodeURIComponent(dateInput.value);
+                return `
+                    <div class="train-card">
+                        <div class="train-info">
+                            <span class="train-number">#${escapeHtml(t.train_number)}</span>
+                            <h3>${escapeHtml(t.train_name)}</h3>
+                        </div>
+                        <div class="train-route">
+                            <div class="route-point">
+                                <strong>${formatTime(t.departure_time)}</strong>
+                                <span>${escapeHtml(t.source)}</span>
+                            </div>
+                            <div class="route-duration">${escapeHtml(t.duration)}</div>
+                            <div class="route-point">
+                                <strong>${formatTime(t.arrival_time)}</strong>
+                                <span>${escapeHtml(t.destination)}</span>
+                            </div>
+                        </div>
+                        <div class="train-meta">
+                            <div class="train-price">&#8377;${parseFloat(t.ticket_price).toFixed(2)}</div>
+                            <div class="seats-badge ${lowSeats ? 'low' : ''}">
+                                ${t.available_seats} Seats Available
+                            </div><br>
+                            ${parseInt(t.available_seats, 10) > 0
+                                ? `<a href="booking.html?train_id=${t.id}&journey_date=${jDate}" class="btn btn-accent btn-sm">Book Now</a>`
+                                : `<button class="btn btn-sm" disabled style="background:#cbd5e1; color:#475569; cursor:not-allowed;">Sold Out</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('train-search-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            loadTrains();
+        });
+
+        loadTrains();
+    </script>
+</body>
+</html>

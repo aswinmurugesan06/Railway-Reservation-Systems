@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Ticket | RailReserve</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">&#128646; RailReserve</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="trains.html">Search Trains</a></li>
+            <span id="nav-auth-links" style="display:flex; gap:0.75rem; align-items:center;"></span>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div id="booking-alert" class="alert"></div>
+
+        <div id="booking-section" style="display:none;">
+            <div class="card" style="margin-bottom:1.5rem;">
+                <h2 style="color:var(--navy-dark); margin-bottom:0.75rem;">Selected Train Details</h2>
+                <div id="train-summary"></div>
+            </div>
+
+            <div class="card">
+                <h2 style="color:var(--navy-dark); margin-bottom:1rem;">Passenger Details</h2>
+                <form id="booking-form">
+                    <div class="form-grid" style="margin-bottom:1.25rem;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="journey_date">Journey Date</label>
+                            <input type="date" id="journey_date" class="form-control" required>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="num_passengers">Number of Passengers (Max 6)</label>
+                            <select id="num_passengers" class="form-control">
+                                <option value="1">1 Passenger</option>
+                                <option value="2">2 Passengers</option>
+                                <option value="3">3 Passengers</option>
+                                <option value="4">4 Passengers</option>
+                                <option value="5">5 Passengers</option>
+                                <option value="6">6 Passengers</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="passengers-container"></div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-top:1.5rem; padding-top:1rem; border-top:1px solid var(--border-color);">
+                        <div>
+                            <span style="color:var(--text-muted); font-size:0.9rem;">Total Ticket Cost:</span>
+                            <div id="total-cost" style="font-size:1.6rem; font-weight:700; color:var(--navy-dark);">&#8377;0.00</div>
+                        </div>
+                        <button type="submit" class="btn btn-accent">Confirm Booking</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="confirmation-section" class="card" style="display:none; border-top:4px solid var(--success);">
+            <h2 style="color:var(--success); margin-bottom:0.5rem;">&#10004; Booking Confirmed!</h2>
+            <p style="color:var(--text-muted); margin-bottom:1.25rem;">Your railway ticket has been booked. Please save your PNR for future reference.</p>
+            <div id="confirmation-details"></div>
+            <div style="margin-top:1.5rem; display:flex; gap:1rem; flex-wrap:wrap;">
+                <a href="dashboard.html" class="btn btn-primary">Go to Dashboard</a>
+                <a href="trains.html" class="btn btn-outline">Book Another Ticket</a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 RailReserve - Railway Ticket Reservation System.
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const trainId = urlParams.get('train_id');
+        const initialDate = urlParams.get('journey_date') || getTodayDate();
+        let selectedTrain = null;
+
+        async function initBookingPage() {
+            // Ensure user is logged in
+            const authRes = await apiRequest('login.php', { method: 'GET' });
+            if (!authRes.data.authenticated) {
+                const redirectUrl = encodeURIComponent(window.location.pathname + window.location.search);
+                window.location.href = `login.html?redirect=${redirectUrl}`;
+                return;
+            }
+
+            if (!trainId) {
+                showAlert('booking-alert', 'No train selected. Please search and select a train first.', 'error');
+                return;
+            }
+
+            const { ok, data } = await apiRequest(`search_trains.php?train_id=${encodeURIComponent(trainId)}`, { method: 'GET' });
+            if (!ok || !data.success) {
+                showAlert('booking-alert', data.message || 'Train not found.', 'error');
+                return;
+            }
+
+            selectedTrain = data.train;
+            document.getElementById('booking-section').style.display = 'block';
+            document.getElementById('journey_date').min = getTodayDate();
+            document.getElementById('journey_date').value = initialDate;
+
+            document.getElementById('train-summary').innerHTML = `
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem;">
+                    <div>
+                        <strong>#${escapeHtml(selectedTrain.train_number)} - ${escapeHtml(selectedTrain.train_name)}</strong><br>
+                        <span style="color:var(--text-muted);">${escapeHtml(selectedTrain.source)} &rarr; ${escapeHtml(selectedTrain.destination)}</span>
+                    </div>
+                    <div>
+                        <span>Departure: <strong>${formatTime(selectedTrain.departure_time)}</strong></span> |
+                        <span>Arrival: <strong>${formatTime(selectedTrain.arrival_time)}</strong></span><br>
+                        <span style="color:var(--text-muted);">Available Seats: ${selectedTrain.available_seats} | Fare: &#8377;${parseFloat(selectedTrain.ticket_price).toFixed(2)} / passenger</span>
+                    </div>
+                </div>
+            `;
+
+            renderPassengerInputs();
+        }
+
+        function renderPassengerInputs() {
+            const count = parseInt(document.getElementById('num_passengers').value, 10);
+            const container = document.getElementById('passengers-container');
+            container.innerHTML = '';
+
+            for (let i = 1; i <= count; i++) {
+                container.innerHTML += `
+                    <div class="passenger-row">
+                        <h4>Passenger ${i}</h4>
+                        <div class="form-grid">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Full Name</label>
+                                <input type="text" class="form-control p-name" placeholder="Passenger name" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Age</label>
+                                <input type="number" class="form-control p-age" min="1" max="120" placeholder="Age" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>Gender</label>
+                                <select class="form-control p-gender" required>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (selectedTrain) {
+                const total = parseFloat(selectedTrain.ticket_price) * count;
+                document.getElementById('total-cost').innerHTML = `&#8377;${total.toFixed(2)}`;
+            }
+        }
+
+        document.getElementById('num_passengers').addEventListener('change', renderPassengerInputs);
+
+        document.getElementById('booking-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert('booking-alert');
+
+            const names = document.querySelectorAll('.p-name');
+            const ages = document.querySelectorAll('.p-age');
+            const genders = document.querySelectorAll('.p-gender');
+
+            const passengers = [];
+            for (let i = 0; i < names.length; i++) {
+                passengers.push({
+                    name: names[i].value.trim(),
+                    age: parseInt(ages[i].value, 10),
+                    gender: genders[i].value
+                });
+            }
+
+            const { ok, data } = await apiRequest('book_ticket.php', {
+                method: 'POST',
+                body: JSON.stringify({
+                    train_id: parseInt(trainId, 10),
+                    journey_date: document.getElementById('journey_date').value,
+                    passengers
+                })
+            });
+
+            if (ok && data.success) {
+                const b = data.booking;
+                document.getElementById('booking-section').style.display = 'none';
+                document.getElementById('confirmation-section').style.display = 'block';
+                document.getElementById('confirmation-details').innerHTML = `
+                    <p><strong>PNR Number:</strong> <span style="font-size:1.15rem; color:var(--navy-primary);">${escapeHtml(b.pnr)}</span></p>
+                    <p><strong>Train:</strong> #${escapeHtml(b.train_number)} ${escapeHtml(b.train_name)}</p>
+                    <p><strong>Route:</strong> ${escapeHtml(b.source)} &rarr; ${escapeHtml(b.destination)}</p>
+                    <p><strong>Journey Date:</strong> ${escapeHtml(b.journey_date)}</p>
+                    <p><strong>Total Paid:</strong> &#8377;${escapeHtml(b.total_amount)}</p>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr><th>Passenger Name</th><th>Age</th><th>Gender</th><th>Seat Number</th></tr>
+                            </thead>
+                            <tbody>
+                                ${b.passengers.map(p => `
+                                    <tr>
+                                        <td>${escapeHtml(p.passenger_name)}</td>
+                                        <td>${p.age}</td>
+                                        <td>${escapeHtml(p.gender)}</td>
+                                        <td><strong>${escapeHtml(p.seat_number)}</strong></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else {
+                showAlert('booking-alert', data.message || 'Booking failed.', 'error');
+            }
+        });
+
+        initBookingPage();
+    </script>
+</body>
+</html>

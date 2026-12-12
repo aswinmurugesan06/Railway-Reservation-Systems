@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RailReserve | Online Railway Ticket Reservation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">&#128646; RailReserve</a>
+        <ul class="nav-links">
+            <li><a href="index.html" class="active">Home</a></li>
+            <li><a href="trains.html">Search Trains</a></li>
+            <span id="nav-auth-links" style="display:flex; gap:0.75rem; align-items:center;"></span>
+        </ul>
+    </nav>
+
+    <section class="hero">
+        <h1>Book Your Train Journey Effortlessly</h1>
+        <p>Fast, secure, and reliable railway ticket reservations. Search trains, book seats, and manage your PNR status in one place.</p>
+    </section>
+
+    <main class="container">
+        <div class="card search-card">
+            <h2 style="color:var(--navy-dark); margin-bottom:1rem;">Search Trains</h2>
+            <form id="home-search-form" class="form-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="source">From Station</label>
+                    <input type="text" id="source" class="form-control" placeholder="e.g. Mumbai" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="destination">To Station</label>
+                    <input type="text" id="destination" class="form-control" placeholder="e.g. New Delhi" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="journey_date">Journey Date</label>
+                    <input type="date" id="journey_date" class="form-control" required>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-accent btn-block">Search Trains</button>
+                </div>
+            </form>
+        </div>
+
+        <section style="margin-top:2.5rem;">
+            <h2 style="color:var(--navy-dark); text-align:center;">Why Choose RailReserve?</h2>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 style="color:var(--navy-primary); margin-bottom:0.5rem;">Instant PNR Generation</h3>
+                    <p style="color:var(--text-muted); font-size:0.93rem;">Receive a unique PNR immediately upon booking confirmation with assigned seat numbers.</p>
+                </div>
+                <div class="card">
+                    <h3 style="color:var(--navy-primary); margin-bottom:0.5rem;">Real-Time Seat Availability</h3>
+                    <p style="color:var(--text-muted); font-size:0.93rem;">Live seat counts updated atomically in MySQL whenever tickets are booked or cancelled.</p>
+                </div>
+                <div class="card">
+                    <h3 style="color:var(--navy-primary); margin-bottom:0.5rem;">Easy Ticket Management</h3>
+                    <p style="color:var(--text-muted); font-size:0.93rem;">View your complete booking history, search by PNR, and cancel tickets anytime from your dashboard.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 RailReserve - Railway Ticket Reservation System. Built with HTML, CSS, JS, PHP &amp; MySQL.
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        document.getElementById('journey_date').min = getTodayDate();
+        document.getElementById('journey_date').value = getTodayDate();
+
+        document.getElementById('home-search-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const source = document.getElementById('source').value.trim();
+            const destination = document.getElementById('destination').value.trim();
+            const date = document.getElementById('journey_date').value;
+            window.location.href = `trains.html?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}&journey_date=${encodeURIComponent(date)}`;
+        });
+    </script>
+</body>
+</html>

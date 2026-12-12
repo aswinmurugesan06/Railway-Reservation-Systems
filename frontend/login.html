@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | RailReserve</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">&#128646; RailReserve</a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="trains.html">Search Trains</a></li>
+            <span id="nav-auth-links" style="display:flex; gap:0.75rem; align-items:center;"></span>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div class="card auth-card">
+            <h2>Welcome Back</h2>
+            <p class="auth-subtitle">Log in to book tickets and manage your reservations.</p>
+
+            <div id="login-alert" class="alert"></div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" class="form-control" placeholder="demo@railway.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Login</button>
+            </form>
+
+            <p style="margin-top:1.25rem; text-align:center; font-size:0.9rem; color:var(--text-muted);">
+                Don't have an account? <a href="register.html">Register here</a>
+            </p>
+        </div>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 RailReserve - Railway Ticket Reservation System.
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlert('login-alert');
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            const { ok, data } = await apiRequest('login.php', {
+                method: 'POST',
+                body: JSON.stringify({ email, password })
+            });
+
+            if (ok && data.success) {
+                showAlert('login-alert', 'Login successful! Redirecting...', 'success');
+                const redirect = new URLSearchParams(window.location.search).get('redirect') || 'dashboard.html';
+                setTimeout(() => { window.location.href = redirect; }, 700);
+            } else {
+                showAlert('login-alert', data.message || 'Invalid credentials.', 'error');
+            }
+        });
+    </script>
+</body>
+</html>
